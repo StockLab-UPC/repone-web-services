@@ -1,0 +1,43 @@
+server:
+  port: ${SERVER_PORT:8081}
+
+spring:
+  application:
+    name: identity-service
+  datasource:
+    url: ${IDENTITY_DB_URL:jdbc:postgresql://localhost:5433/identity}
+    username: ${IDENTITY_DB_USER:identity}
+    password: ${IDENTITY_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    # db/seed loads the demo users and stores; remove it from the list outside local environments.
+    locations: classpath:db/migration,classpath:db/seed
+  rabbitmq:
+    host: ${SPRING_RABBITMQ_HOST:localhost}
+    publisher-confirm-type: simple
+
+repone:
+  messaging:
+    # StoreRegistered events feed the store directory of Supplier and Analytics.
+    exchange: repone.identity
+    outbox:
+      enabled: ${OUTBOX_ENABLED:true}
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+      issuer: repone-identity
+      expiration-minutes: 480
+    public-paths:
+      - /api/v1/auth/**
+      - /swagger-ui.html
+      - /swagger-ui/**
+      - /v3/api-docs/**
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+  default-produces-media-type: application/json

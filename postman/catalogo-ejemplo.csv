@@ -1,0 +1,4 @@
+nombre,sku,codigo_barras,precio,stock_inicial,punto_reorden
+Azúcar Rubia Cartavio 1kg,AZ-CAR-1K,7750106002113,4.60,20,8
+Yogurt Gloria Fresa 1L,YG-FRE-1L,7751271002590,6.50,12,4
+Fideos Don Vittorio 500g,FI-DVI-500,,-2.80,30,10

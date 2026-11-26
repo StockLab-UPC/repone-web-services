@@ -1,0 +1,48 @@
+server:
+  port: ${SERVER_PORT:8084}
+
+spring:
+  application:
+    name: supplier-distribution-service
+  datasource:
+    url: ${SUPPLIER_DB_URL:jdbc:postgresql://localhost:5436/supplier}
+    username: ${SUPPLIER_DB_USER:supplier}
+    password: ${SUPPLIER_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    # db/seed loads the demo distributors and their links; remove it outside local environments.
+    locations: classpath:db/migration,classpath:db/seed
+  rabbitmq:
+    host: ${SPRING_RABBITMQ_HOST:localhost}
+    publisher-confirm-type: simple
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 5
+          initial-interval: 1s
+          multiplier: 2
+
+repone:
+  messaging:
+    exchange: repone.supplier
+    outbox:
+      enabled: ${OUTBOX_ENABLED:true}
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+      issuer: repone-identity
+    public-paths:
+      - /swagger-ui.html
+      - /swagger-ui/**
+      - /v3/api-docs/**
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+  default-produces-media-type: application/json

@@ -1,0 +1,39 @@
+server:
+  port: ${SERVER_PORT:8085}
+
+spring:
+  application:
+    name: analytics-service
+  datasource:
+    url: ${ANALYTICS_DB_URL:jdbc:postgresql://localhost:5437/analytics}
+    username: ${ANALYTICS_DB_USER:analytics}
+    password: ${ANALYTICS_DB_PASSWORD}
+  flyway:
+    # No seed: the read model is filled by the events that the other services publish.
+    locations: classpath:db/migration
+  rabbitmq:
+    host: ${SPRING_RABBITMQ_HOST:localhost}
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 5
+          initial-interval: 1s
+          multiplier: 2
+
+repone:
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+      issuer: repone-identity
+    public-paths:
+      - /swagger-ui.html
+      - /swagger-ui/**
+      - /v3/api-docs/**
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+  default-produces-media-type: application/json

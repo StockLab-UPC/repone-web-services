@@ -1,0 +1,37 @@
+{
+  "exchanges": [
+    {"name": "repone.identity", "vhost": "/", "type": "topic", "durable": true, "auto_delete": false, "internal": false, "arguments": {}},
+    {"name": "repone.inventory", "vhost": "/", "type": "topic", "durable": true, "auto_delete": false, "internal": false, "arguments": {}},
+    {"name": "repone.replenishment", "vhost": "/", "type": "topic", "durable": true, "auto_delete": false, "internal": false, "arguments": {}},
+    {"name": "repone.supplier", "vhost": "/", "type": "topic", "durable": true, "auto_delete": false, "internal": false, "arguments": {}},
+    {"name": "repone.dead-letter", "vhost": "/", "type": "fanout", "durable": true, "auto_delete": false, "internal": false, "arguments": {}}
+  ],
+  "queues": [
+    {"name": "inventory-sales.events", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {"x-dead-letter-exchange": "repone.dead-letter"}},
+    {"name": "replenishment-orders.events", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {"x-dead-letter-exchange": "repone.dead-letter"}},
+    {"name": "supplier-distribution.events", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {"x-dead-letter-exchange": "repone.dead-letter"}},
+    {"name": "analytics.events", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {"x-dead-letter-exchange": "repone.dead-letter"}},
+    {"name": "repone.dead-letter", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {}}
+  ],
+  "bindings": [
+    {"source": "repone.replenishment", "vhost": "/", "destination": "inventory-sales.events", "destination_type": "queue", "routing_key": "ReceiptConfirmed", "arguments": {}},
+    {"source": "repone.supplier", "vhost": "/", "destination": "inventory-sales.events", "destination_type": "queue", "routing_key": "SupplierLinked", "arguments": {}},
+
+    {"source": "repone.inventory", "vhost": "/", "destination": "replenishment-orders.events", "destination_type": "queue", "routing_key": "#", "arguments": {}},
+    {"source": "repone.supplier", "vhost": "/", "destination": "replenishment-orders.events", "destination_type": "queue", "routing_key": "SupplierLinked", "arguments": {}},
+    {"source": "repone.supplier", "vhost": "/", "destination": "replenishment-orders.events", "destination_type": "queue", "routing_key": "PurchaseRequestAccepted", "arguments": {}},
+
+    {"source": "repone.identity", "vhost": "/", "destination": "supplier-distribution.events", "destination_type": "queue", "routing_key": "StoreRegistered", "arguments": {}},
+    {"source": "repone.replenishment", "vhost": "/", "destination": "supplier-distribution.events", "destination_type": "queue", "routing_key": "OrderSent", "arguments": {}},
+    {"source": "repone.replenishment", "vhost": "/", "destination": "supplier-distribution.events", "destination_type": "queue", "routing_key": "OrderCancelled", "arguments": {}},
+
+    {"source": "repone.identity", "vhost": "/", "destination": "analytics.events", "destination_type": "queue", "routing_key": "StoreRegistered", "arguments": {}},
+    {"source": "repone.inventory", "vhost": "/", "destination": "analytics.events", "destination_type": "queue", "routing_key": "ProductRegistered", "arguments": {}},
+    {"source": "repone.inventory", "vhost": "/", "destination": "analytics.events", "destination_type": "queue", "routing_key": "ProductSupplierAssigned", "arguments": {}},
+    {"source": "repone.inventory", "vhost": "/", "destination": "analytics.events", "destination_type": "queue", "routing_key": "StockChanged", "arguments": {}},
+    {"source": "repone.inventory", "vhost": "/", "destination": "analytics.events", "destination_type": "queue", "routing_key": "SaleRegistered", "arguments": {}},
+    {"source": "repone.supplier", "vhost": "/", "destination": "analytics.events", "destination_type": "queue", "routing_key": "SupplierLinked", "arguments": {}},
+
+    {"source": "repone.dead-letter", "vhost": "/", "destination": "repone.dead-letter", "destination_type": "queue", "routing_key": "", "arguments": {}}
+  ]
+}

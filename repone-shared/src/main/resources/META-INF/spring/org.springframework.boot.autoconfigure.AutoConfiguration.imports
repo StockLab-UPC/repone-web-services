@@ -1,0 +1,2 @@
+pe.stocklab.repone.shared.security.SharedSecurityAutoConfiguration
+pe.stocklab.repone.shared.messaging.SharedMessagingAutoConfiguration

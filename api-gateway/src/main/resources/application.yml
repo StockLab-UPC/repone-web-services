@@ -1,0 +1,48 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # Browser clients (Vue portal, Flutter web build) call the gateway from another origin.
+          globalcors:
+            cors-configurations:
+              "[/api/**]":
+                allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS:http://localhost:[*],http://127.0.0.1:[*]}
+                allowed-methods: GET,POST,PUT,PATCH,DELETE,OPTIONS
+                allowed-headers: Authorization,Content-Type,X-Correlation-Id
+                exposed-headers: X-Correlation-Id,Location
+                max-age: 3600
+          routes:
+            - id: identity-service
+              uri: ${IDENTITY_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/auth/**,/api/v1/me/**
+            - id: inventory-sales-service
+              uri: ${INVENTORY_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/stores/*/products/**,/api/v1/stores/*/sales/**,/api/v1/stores/*/lots/**
+            - id: replenishment-orders-service
+              uri: ${REPLENISHMENT_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/stores/*/recommendations/**,/api/v1/stores/*/replenishment-settings/**,/api/v1/stores/*/alerts/**,/api/v1/stores/*/orders/**
+            - id: supplier-distribution-service
+              uri: ${SUPPLIER_SERVICE_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/v1/stores/*/suppliers/**,/api/v1/stores/*/supplier-directory/**,/api/v1/suppliers/*,/api/v1/suppliers/*/stores/**,/api/v1/suppliers/*/purchase-requests/**
+            - id: analytics-service
+              uri: ${ANALYTICS_SERVICE_URL:http://localhost:8085}
+              predicates:
+                - Path=/api/v1/suppliers/*/rotation/**
+
+repone:
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+      issuer: repone-identity
+    public-paths:
+      - /api/v1/auth/**

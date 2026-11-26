@@ -1,0 +1,48 @@
+server:
+  port: ${SERVER_PORT:8083}
+
+spring:
+  application:
+    name: replenishment-orders-service
+  datasource:
+    url: ${REPLENISHMENT_DB_URL:jdbc:postgresql://localhost:5435/replenishment}
+    username: ${REPLENISHMENT_DB_USER:replenishment}
+    password: ${REPLENISHMENT_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration
+  rabbitmq:
+    host: ${SPRING_RABBITMQ_HOST:localhost}
+    publisher-confirm-type: simple
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 5
+
+repone:
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+      issuer: repone-identity
+    public-paths:
+      - /swagger-ui.html
+      - /swagger-ui/**
+      - /v3/api-docs/**
+  messaging:
+    exchange: repone.replenishment
+    consumer-queue: replenishment-orders.events
+    outbox:
+      enabled: ${OUTBOX_ENABLED:true}
+  alerts:
+    expiration-check-cron: "0 0 7 * * *"
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+  default-produces-media-type: application/json

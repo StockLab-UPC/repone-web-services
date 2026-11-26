@@ -1,0 +1,221 @@
+name: repone
+
+x-db-healthcheck: &db-healthcheck
+  interval: 5s
+  timeout: 3s
+  retries: 10
+
+x-rabbit-env: &rabbit-env
+  SPRING_RABBITMQ_HOST: rabbitmq
+  SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER}
+  SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+
+x-after-broker: &after-broker
+  rabbitmq-topology:
+    condition: service_completed_successfully
+
+services:
+  identity-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: identity
+      POSTGRES_USER: ${IDENTITY_DB_USER}
+      POSTGRES_PASSWORD: ${IDENTITY_DB_PASSWORD}
+    ports:
+      - "5433:5432"
+    volumes:
+      - identity-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d identity"]
+      <<: *db-healthcheck
+
+  inventory-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: inventory
+      POSTGRES_USER: ${INVENTORY_DB_USER}
+      POSTGRES_PASSWORD: ${INVENTORY_DB_PASSWORD}
+    ports:
+      - "5434:5432"
+    volumes:
+      - inventory-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d inventory"]
+      <<: *db-healthcheck
+
+  replenishment-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: replenishment
+      POSTGRES_USER: ${REPLENISHMENT_DB_USER}
+      POSTGRES_PASSWORD: ${REPLENISHMENT_DB_PASSWORD}
+    ports:
+      - "5435:5432"
+    volumes:
+      - replenishment-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d replenishment"]
+      <<: *db-healthcheck
+
+  supplier-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: supplier
+      POSTGRES_USER: ${SUPPLIER_DB_USER}
+      POSTGRES_PASSWORD: ${SUPPLIER_DB_PASSWORD}
+    ports:
+      - "5436:5432"
+    volumes:
+      - supplier-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d supplier"]
+      <<: *db-healthcheck
+
+  analytics-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: analytics
+      POSTGRES_USER: ${ANALYTICS_DB_USER}
+      POSTGRES_PASSWORD: ${ANALYTICS_DB_PASSWORD}
+    ports:
+      - "5437:5432"
+    volumes:
+      - analytics-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d analytics"]
+      <<: *db-healthcheck
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  # Exchanges, queues and bindings exist before any service publishes, so no event is lost.
+  rabbitmq-topology:
+    image: curlimages/curl:8.11.1
+    environment:
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+    volumes:
+      - ./infrastructure/rabbitmq/definitions.json:/definitions.json:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 3
+        -u "$$RABBITMQ_USER:$$RABBITMQ_PASSWORD" -H "content-type: application/json"
+        -X POST --data @/definitions.json http://rabbitmq:15672/api/definitions
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  identity-service:
+    build: ./identity-service
+    environment:
+      <<: *rabbit-env
+      IDENTITY_DB_URL: jdbc:postgresql://identity-db:5432/identity
+      IDENTITY_DB_USER: ${IDENTITY_DB_USER}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "8081:8081"
+    depends_on:
+      <<: *after-broker
+      identity-db:
+        condition: service_healthy
+
+  inventory-sales-service:
+    build: ./inventory-sales-service
+    environment:
+      <<: *rabbit-env
+      INVENTORY_DB_URL: jdbc:postgresql://inventory-db:5432/inventory
+      INVENTORY_DB_USER: ${INVENTORY_DB_USER}
+      INVENTORY_DB_PASSWORD: ${INVENTORY_DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "8082:8082"
+    depends_on:
+      <<: *after-broker
+      inventory-db:
+        condition: service_healthy
+
+  replenishment-orders-service:
+    build: ./replenishment-orders-service
+    environment:
+      <<: *rabbit-env
+      REPLENISHMENT_DB_URL: jdbc:postgresql://replenishment-db:5432/replenishment
+      REPLENISHMENT_DB_USER: ${REPLENISHMENT_DB_USER}
+      REPLENISHMENT_DB_PASSWORD: ${REPLENISHMENT_DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "8083:8083"
+    depends_on:
+      <<: *after-broker
+      replenishment-db:
+        condition: service_healthy
+
+  supplier-distribution-service:
+    build: ./supplier-distribution-service
+    environment:
+      <<: *rabbit-env
+      SUPPLIER_DB_URL: jdbc:postgresql://supplier-db:5432/supplier
+      SUPPLIER_DB_USER: ${SUPPLIER_DB_USER}
+      SUPPLIER_DB_PASSWORD: ${SUPPLIER_DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "8084:8084"
+    depends_on:
+      <<: *after-broker
+      supplier-db:
+        condition: service_healthy
+
+  analytics-service:
+    build: ./analytics-service
+    environment:
+      <<: *rabbit-env
+      ANALYTICS_DB_URL: jdbc:postgresql://analytics-db:5432/analytics
+      ANALYTICS_DB_USER: ${ANALYTICS_DB_USER}
+      ANALYTICS_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "8085:8085"
+    depends_on:
+      <<: *after-broker
+      analytics-db:
+        condition: service_healthy
+
+  api-gateway:
+    build: ./api-gateway
+    environment:
+      IDENTITY_SERVICE_URL: http://identity-service:8081
+      INVENTORY_SERVICE_URL: http://inventory-sales-service:8082
+      REPLENISHMENT_SERVICE_URL: http://replenishment-orders-service:8083
+      SUPPLIER_SERVICE_URL: http://supplier-distribution-service:8084
+      ANALYTICS_SERVICE_URL: http://analytics-service:8085
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    depends_on:
+      - identity-service
+      - inventory-sales-service
+      - replenishment-orders-service
+      - supplier-distribution-service
+      - analytics-service
+
+volumes:
+  identity-data:
+  inventory-data:
+  replenishment-data:
+  supplier-data:
+  analytics-data:
+  rabbitmq-data:

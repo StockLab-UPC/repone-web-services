@@ -1,0 +1,53 @@
+server:
+  port: ${SERVER_PORT:8082}
+
+spring:
+  application:
+    name: inventory-sales-service
+  datasource:
+    url: ${INVENTORY_DB_URL:jdbc:postgresql://localhost:5434/inventory}
+    username: ${INVENTORY_DB_USER:inventory}
+    password: ${INVENTORY_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    # db/seed loads sample products of the demo stores; remove it outside local environments.
+    locations: classpath:db/migration,classpath:db/seed
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 5MB
+  rabbitmq:
+    host: ${SPRING_RABBITMQ_HOST:localhost}
+    publisher-confirm-type: simple
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 5
+          initial-interval: 1s
+          multiplier: 2
+
+repone:
+  messaging:
+    exchange: repone.inventory
+    queue: inventory-sales.events
+    outbox:
+      enabled: ${OUTBOX_ENABLED:true}
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+      issuer: repone-identity
+    public-paths:
+      - /swagger-ui.html
+      - /swagger-ui/**
+      - /v3/api-docs/**
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+  default-produces-media-type: application/json
