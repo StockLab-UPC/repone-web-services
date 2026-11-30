@@ -1,0 +1,13 @@
+{$REPONE_DOMAIN} {
+    encode gzip zstd
+
+    handle /api/* {
+        reverse_proxy api-gateway:8080
+    }
+
+    handle {
+        root * /srv
+        try_files {path} /index.html
+        file_server
+    }
+}
